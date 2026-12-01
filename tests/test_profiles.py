@@ -16,8 +16,8 @@ from typing import Any
 
 import pytest
 
-from danfoss_ecl310.applications import APPLICATIONS, Application
-from danfoss_ecl310.const import (
+from custom_components.danfoss_ecl310.applications import APPLICATIONS, Application
+from custom_components.danfoss_ecl310.const import (
     APP_KEY_REGISTER,
     APP_SUBTYPE_REGISTER,
     GROUP_NAMES,
@@ -26,7 +26,7 @@ from danfoss_ecl310.const import (
     RISK_NORMAL,
     device_group_for_sensor,
 )
-from danfoss_ecl310.safety import INT16_MAX, INT16_MIN
+from custom_components.danfoss_ecl310.safety import INT16_MAX, INT16_MIN
 
 COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "danfoss_ecl310"
 PROFILES = list(APPLICATIONS.values())

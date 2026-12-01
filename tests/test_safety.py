@@ -13,7 +13,7 @@ import math
 
 import pytest
 
-from danfoss_ecl310 import safety
+from custom_components.danfoss_ecl310 import safety
 
 COMFORT = {"min": 10, "max": 30, "step": 0.5, "scale": 0.1}
 SLOPE = {"min": 0.1, "max": 2.5, "step": 0.1, "scale": 0.1}

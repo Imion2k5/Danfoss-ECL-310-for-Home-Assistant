@@ -1,9 +1,10 @@
 """Tests for the setup, reconfigure and options flows.
 
-The setup only reads from the controller: it proves the controller answers
-(operating mode, register 4200) and that it runs the selected application
-(application key and subtype, registers 2060 / 2061). Writing is an option of
-the entry, off unless chosen.
+The flows run through Home Assistant's flow manager, the way the "Add
+integration" dialog drives them. The setup only reads from the controller: it
+proves the controller answers (operating mode, register 4200) and that it runs
+the selected application (application key and subtype, registers 2060 / 2061).
+Writing is an option of the entry, off unless chosen.
 """
 
 from __future__ import annotations
@@ -12,13 +13,12 @@ from modbus_connection import ModbusTimeoutError
 import pytest
 import voluptuous as vol
 
-from conftest import HOST, make_entry
-from danfoss_ecl310.config_flow import (
-    DanfossEcl310ConfigFlow,
-    DanfossEcl310OptionsFlow,
-    _application_matches,
-)
-import ha_stub
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
+from homeassistant.data_entry_flow import FlowResultType
+
+from conftest import HOST, add_entry
+from custom_components.danfoss_ecl310.config_flow import _application_matches
+from custom_components.danfoss_ecl310.const import DOMAIN
 
 USER_INPUT = {
     "host": HOST,
@@ -29,11 +29,13 @@ USER_INPUT = {
 }
 
 
-def _flow(hass, reconfigure_entry=None) -> DanfossEcl310ConfigFlow:
-    flow = DanfossEcl310ConfigFlow()
-    flow.hass = hass
-    flow.reconfigure_entry = reconfigure_entry
-    return flow
+async def _start(hass):
+    return await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+
+
+async def _submit(hass, user_input):
+    flow = await _start(hass)
+    return await hass.config_entries.flow.async_configure(flow["flow_id"], user_input)
 
 
 # --- application check -----------------------------------------------------------
@@ -58,129 +60,148 @@ def test_application_matches(application, probed, matches) -> None:
 # --- setup -----------------------------------------------------------------------
 
 
-async def test_form_is_shown(hass, unit) -> None:
-    result = await _flow(hass).async_step_user()
-    assert result["type"] == "form"
+async def test_form_is_shown(hass) -> None:
+    result = await _start(hass)
+    assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {}
     schema = result["data_schema"]
-    # Writing is off unless chosen.
+    # Writing is off unless chosen; A247.1 is the default application.
     assert schema({"host": HOST})["allow_write"] is False
     assert schema({"host": HOST})["application"] == "a247_1"
     with pytest.raises(vol.Invalid):
         schema({"host": HOST, "application": "x999"})
 
 
-async def test_setup_creates_a_read_only_entry_by_default(hass, unit) -> None:
-    unit.read_events.clear()
-    result = await _flow(hass).async_step_user(dict(USER_INPUT))
-    assert result == {
-        "type": "create_entry",
-        "title": "Heizung",
-        "data": {"host": HOST, "port": 502, "application": "a247_1", "name": "Heizung"},
-        "options": {"allow_write": False},
+async def test_setup_creates_a_read_only_entry_by_default(hass, controller) -> None:
+    writes: list = []
+    controller.on_write(writes.append)
+
+    result = await _submit(hass, dict(USER_INPUT))
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Heizung"
+    assert result["data"] == {
+        "host": HOST,
+        "port": 502,
+        "application": "a247_1",
+        "name": "Heizung",
     }
-    # The setup only reads.
-    assert {e.register_type for e in unit.read_events} <= {"input", "holding"}
-    assert unit.holding.keys() == {2060, 2061}
+    assert result["options"] == {"allow_write": False}
+    assert result["result"].unique_id == HOST
+    assert writes == [], "setting up never writes"
 
 
-async def test_setup_with_writing(hass, unit) -> None:
-    result = await _flow(hass).async_step_user({**USER_INPUT, "allow_write": True})
+async def test_setup_with_writing(hass, controller) -> None:
+    result = await _submit(hass, {**USER_INPUT, "allow_write": True})
     assert result["options"] == {"allow_write": True}
 
 
-async def test_default_name(hass, unit) -> None:
-    hass.config_entries.entries.append(make_entry())
-    hass.config_entries.entries[0].unique_id = "192.0.2.1"
-    result = await _flow(hass).async_step_user({**USER_INPUT, "name": ""})
+async def test_default_name(hass, controller) -> None:
+    await add_entry(hass, host="192.0.2.1")
+    result = await _submit(hass, {**USER_INPUT, "name": ""})
     assert result["title"] == "ECL 2"
 
 
-async def test_unreachable_controller(hass, unit) -> None:
-    unit.fail_requests(ModbusTimeoutError("down"))
-    result = await _flow(hass).async_step_user(dict(USER_INPUT))
-    assert result["type"] == "form"
+async def test_unreachable_controller(hass, controller) -> None:
+    controller.fail_requests(ModbusTimeoutError("down"))
+    result = await _submit(hass, dict(USER_INPUT))
+    assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
 
 
-async def test_wrong_application_is_refused(hass, unit) -> None:
-    unit.holding[2060] = 330
-    unit.holding[2061] = 7
-    result = await _flow(hass).async_step_user(dict(USER_INPUT))
+async def test_unknown_host(hass) -> None:
+    result = await _submit(hass, {**USER_INPUT, "host": "192.0.2.77"})
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_wrong_application_is_refused(hass, controller) -> None:
+    controller.holding[2060] = 330
+    controller.holding[2061] = 7
+    result = await _submit(hass, dict(USER_INPUT))
     assert result["errors"] == {"application": "application_mismatch"}
 
 
-async def test_same_controller_twice_is_refused(hass, unit) -> None:
-    hass.config_entries.entries.append(make_entry())
-    with pytest.raises(ha_stub.AbortFlow, match="already_configured"):
-        await _flow(hass).async_step_user(dict(USER_INPUT))
+async def test_same_controller_twice_is_refused(hass, controller) -> None:
+    await add_entry(hass)
+    result = await _submit(hass, dict(USER_INPUT))
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
 
 
-# --- reconfigure -----------------------------------------------------------------
-
-
-async def test_reconfigure_changes_the_address(hass, unit) -> None:
-    entry = make_entry()
-    ha_stub.MODBUS_UNITS["192.0.2.20"] = unit
-    result = await _flow(hass, entry).async_step_reconfigure(
-        {"host": "192.0.2.20", "port": 502}
-    )
-    assert result == {"type": "abort", "reason": "reconfigure_successful"}
-    assert entry.data["host"] == "192.0.2.20"
-    assert entry.unique_id == "192.0.2.20"
-    assert entry.data["application"] == "a247_1"
-
-
-async def test_reconfigure_refuses_other_application(hass, unit) -> None:
-    entry = make_entry()
-    unit.holding[2060] = 330
-    result = await _flow(hass, entry).async_step_reconfigure({"host": HOST, "port": 502})
-    assert result["errors"] == {"base": "application_mismatch"}
-
-
-async def test_reconfigure_unreachable(hass, unit) -> None:
-    entry = make_entry()
-    result = await _flow(hass, entry).async_step_reconfigure(
-        {"host": "192.0.2.77", "port": 502}
-    )
-    assert result["errors"] == {"base": "cannot_connect"}
-    assert entry.data["host"] == HOST
-
-
-# --- options ---------------------------------------------------------------------
-
-
-def _options_flow(entry) -> DanfossEcl310OptionsFlow:
-    flow = DanfossEcl310ConfigFlow.async_get_options_flow(entry)
-    flow.config_entry = entry
-    return flow
-
-
-@pytest.mark.parametrize(("stored", "shown"), [(None, False), (True, True), (False, False)])
-async def test_options_form_shows_current_value(stored, shown) -> None:
-    result = await _options_flow(make_entry(allow_write=stored)).async_step_init()
-    assert result["type"] == "form"
-    assert result["data_schema"]({})["allow_write"] is shown
-
-
-async def test_options_switch_writing(unit) -> None:
-    entry = make_entry(allow_write=False)
-    entry.options["other"] = "kept"
-    result = await _options_flow(entry).async_step_init({"allow_write": True})
-    assert result == {"type": "create_entry", "data": {"other": "kept", "allow_write": True}}
-
-
-@pytest.mark.parametrize("step", ["user", "reconfigure"])
-async def test_unexpected_error_is_reported(hass, unit, monkeypatch, step) -> None:
+async def test_unexpected_error_is_reported(hass, controller, monkeypatch) -> None:
     """A bug while probing shows "unexpected error" instead of a stack trace."""
 
     async def _boom(*args):
         raise RuntimeError("bug")
 
-    monkeypatch.setattr("danfoss_ecl310.config_flow._async_probe", _boom)
-    flow = _flow(hass, make_entry())
-    if step == "user":
-        result = await flow.async_step_user(dict(USER_INPUT))
-    else:
-        result = await flow.async_step_reconfigure({"host": HOST, "port": 502})
+    monkeypatch.setattr("custom_components.danfoss_ecl310.config_flow._async_probe", _boom)
+    result = await _submit(hass, dict(USER_INPUT))
     assert result["errors"] == {"base": "unknown"}
+
+
+# --- reconfigure -----------------------------------------------------------------
+
+
+async def _reconfigure(hass, entry, user_input):
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    assert flow["type"] is FlowResultType.FORM
+    return await hass.config_entries.flow.async_configure(flow["flow_id"], user_input)
+
+
+async def test_reconfigure_keeps_the_application(hass, controller) -> None:
+    entry = await add_entry(hass)
+    result = await _reconfigure(hass, entry, {"host": HOST, "port": 5020})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data["port"] == 5020
+    assert entry.data["application"] == "a247_1"
+
+
+async def test_reconfigure_refuses_other_application(hass, controller) -> None:
+    entry = await add_entry(hass)
+    controller.holding[2060] = 330
+    result = await _reconfigure(hass, entry, {"host": HOST, "port": 502})
+    assert result["errors"] == {"base": "application_mismatch"}
+
+
+async def test_reconfigure_unreachable(hass, controller) -> None:
+    entry = await add_entry(hass)
+    result = await _reconfigure(hass, entry, {"host": "192.0.2.77", "port": 502})
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert entry.data["host"] == HOST
+
+
+async def test_reconfigure_unexpected_error(hass, controller, monkeypatch) -> None:
+    entry = await add_entry(hass)
+
+    async def _boom(*args):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr("custom_components.danfoss_ecl310.config_flow._async_probe", _boom)
+    result = await _reconfigure(hass, entry, {"host": HOST, "port": 502})
+    assert result["errors"] == {"base": "unknown"}
+
+
+# --- options ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("stored", "shown"), [(None, False), (True, True), (False, False)])
+async def test_options_form_shows_current_value(hass, controller, stored, shown) -> None:
+    entry = await add_entry(hass, allow_write=stored)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["data_schema"]({})["allow_write"] is shown
+
+
+async def test_options_switch_writing(hass, controller) -> None:
+    entry = await add_entry(hass, allow_write=False)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"allow_write": True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {"allow_write": True}

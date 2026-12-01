@@ -18,7 +18,7 @@ from typing import Final
 
 import pytest
 
-from danfoss_ecl310 import number, sensor
+from homeassistant.helpers import entity_registry as er
 
 A247_1_UNIQUE_IDS: Final = (
     "flow_target_calc", "interval_interval_fast", "interval_interval_settings",
@@ -75,11 +75,11 @@ P330_7_UNIQUE_IDS: Final = (
     [("a247_1", A247_1_UNIQUE_IDS), ("p330_7", P330_7_UNIQUE_IDS)],
 )
 async def test_unique_ids_are_stable(hass, setup_entry, application, expected) -> None:
+    """Every entity the entry registers, enabled or not, by its unique id."""
     entry = await setup_entry(application)
-    added: list = []
-    await sensor.async_setup_entry(hass, entry, added.extend)
-    await number.async_setup_entry(hass, entry, added.extend)
-
-    unique_ids = sorted(e._attr_unique_id for e in added)
+    registry = er.async_get(hass)
+    unique_ids = sorted(
+        e.unique_id for e in er.async_entries_for_config_entry(registry, entry.entry_id)
+    )
     assert len(unique_ids) == len(set(unique_ids)), "unique ids must be unique"
     assert unique_ids == sorted(f"{entry.entry_id}_{suffix}" for suffix in expected)

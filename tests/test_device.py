@@ -14,8 +14,8 @@ from __future__ import annotations
 from modbus_connection import ModbusTimeoutError
 import pytest
 
-from danfoss_ecl310.const import MAX_BLOCK_LENGTH
-from danfoss_ecl310.device import (
+from custom_components.danfoss_ecl310.const import MAX_BLOCK_LENGTH
+from custom_components.danfoss_ecl310.device import (
     HOLDING,
     INPUT,
     DanfossEcl310,
@@ -26,7 +26,14 @@ from danfoss_ecl310.device import (
     encode_signed,
     plan_block_reads,
 )
-from danfoss_ecl310.safety import ApplicationIdentity
+from custom_components.danfoss_ecl310.safety import ApplicationIdentity
+
+
+@pytest.fixture
+def unit(controller):
+    """The simulated controller, used directly without Home Assistant."""
+    return controller
+
 
 # --- decoding --------------------------------------------------------------------
 

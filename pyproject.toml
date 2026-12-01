@@ -3,9 +3,16 @@
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The repository root, so ``custom_components.danfoss_ecl310`` imports the
+# integration the same way Home Assistant loads it.
+pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers"
+filterwarnings = [
+    # Raised inside Home Assistant's own http component, not by this integration.
+    "ignore:Inheritance class HomeAssistantApplication from web.Application is discouraged:DeprecationWarning",
+]
 
 [tool.ruff]
 target-version = "py313"
@@ -22,8 +29,4 @@ select = ["E4", "E7", "E9", "F", "B", "I", "UP", "ASYNC"]
 force-sort-within-sections = true
 combine-as-imports = true
 known-first-party = ["homeassistant"]
-known-local-folder = ["danfoss_ecl310", "ha_stub", "conftest"]
-
-[tool.ruff.lint.per-file-ignores]
-# The stand-in mirrors Home Assistant's own Generic-based signatures.
-"tests/ha_stub.py" = ["UP046", "UP047"]
+known-local-folder = ["custom_components", "conftest"]
