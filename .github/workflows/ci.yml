@@ -1,0 +1,62 @@
+# Runs the tests and the linter on every pull request and on pushes to the
+# default branch. See tests/README.md for how the tests work.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - run: pip install -r requirements_test.txt
+      - name: Ruff
+        run: ruff check --output-format=github custom_components tests
+      - name: JSON files are valid
+        run: |
+          for f in hacs.json custom_components/danfoss_ecl310/manifest.json \
+                   custom_components/danfoss_ecl310/strings.json \
+                   custom_components/danfoss_ecl310/translations/*.json; do
+            python -m json.tool "$f" > /dev/null || { echo "::error file=$f::invalid JSON"; exit 1; }
+          done
+
+  tests:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - run: pip install -r requirements_test.txt
+      - name: Pytest
+        run: >-
+          python -m pytest
+          --cov=custom_components/danfoss_ecl310
+          --cov-report=term-missing
+          --cov-fail-under=90

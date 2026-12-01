@@ -66,7 +66,14 @@ async def async_setup_entry(
 
 
 class DanfossNumber(CoordinatorEntity[DanfossCoordinator], NumberEntity):
-    """A setpoint held in a holding register."""
+    """A setpoint held in a holding register.
+
+    These are the only entities that change the heating controller: room
+    setpoints (comfort / setback) and, for A247.1, the heat curve and the pump
+    frost protection. The value shown is the register as last polled or as
+    confirmed by the read-back after a write - never a value the controller has
+    not reported.
+    """
 
     _attr_has_entity_name = True
 
@@ -118,7 +125,13 @@ class DanfossNumber(CoordinatorEntity[DanfossCoordinator], NumberEntity):
         return float(raw) * self._scale
 
     async def async_set_native_value(self, value: float) -> None:
-        """Check the value and the controller, write, and verify the write."""
+        """Check the value and the controller, write, and verify the write.
+
+        The order matters: the cheap local checks come first, so a refused value
+        causes no Modbus traffic at all. The application check, the write and
+        the read-back run under one lock, so a second write to the same
+        controller cannot slip in between the check and the write.
+        """
         name = self._attr_name or self.entity_id or "setpoint"
 
         if not writes_allowed(self._entry):
@@ -238,7 +251,12 @@ class DanfossNumber(CoordinatorEntity[DanfossCoordinator], NumberEntity):
 
 
 class DanfossIntervalNumber(RestoreNumber):
-    """A virtual slider that tunes one coordinator's polling interval."""
+    """A virtual slider that tunes one coordinator's polling interval.
+
+    Nothing is written to the controller. A shorter interval makes the values
+    fresher but loads the controller, which answers one request at a time and
+    is shared with any other Modbus client on the same connection.
+    """
 
     _attr_has_entity_name = True
     _attr_native_unit_of_measurement = UnitOfTime.SECONDS

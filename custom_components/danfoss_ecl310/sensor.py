@@ -1,4 +1,22 @@
-"""Sensor platform for the Danfoss ECL 310."""
+"""Sensor platform for the Danfoss ECL 310.
+
+Every read-only value of the controller becomes a sensor. The sensors never
+talk to the controller themselves: three coordinators read the registers in
+groups (status, temperatures, settings) and the sensors only translate the raw
+register into what the controller's own display shows:
+
+* temperatures of the sensor inputs S1...S9 in hundredths of a degree, signed
+  (outdoor temperatures go below zero);
+* limits and setpoints in whole degrees or tenths, as each register defines;
+* status codes (operating mode, pump on/off, manual override) as the plain code
+  ``"0"``, ``"1"``, ... which the translations turn into "Comfort", "Setback",
+  "Frost protection" and so on;
+* packed values such as the firmware version through a ``value_fn``.
+
+A register that did not answer in the last poll is ``None`` and the sensor
+reports *unknown* rather than a stale value. The valve movement sensors combine
+the two per-valve status registers (opening / closing) into one state.
+"""
 
 from __future__ import annotations
 
@@ -41,7 +59,13 @@ async def async_setup_entry(
 
 
 class DanfossSensor(CoordinatorEntity[DanfossCoordinator], SensorEntity):
-    """A register-backed sensor."""
+    """A register-backed sensor.
+
+    Everything about the sensor - register, scaling, unit, device class, which
+    device it is filed under - comes from its entry in the register map
+    (``const.py`` / ``applications.py``); this class holds no register
+    knowledge of its own.
+    """
 
     _attr_has_entity_name = True
 
@@ -97,7 +121,13 @@ class DanfossSensor(CoordinatorEntity[DanfossCoordinator], SensorEntity):
 
 
 class DanfossMovementSensor(CoordinatorEntity[DanfossCoordinator], SensorEntity):
-    """Valve travel, derived from the opening and closing status registers."""
+    """Valve travel, derived from the opening and closing status registers.
+
+    A motorised valve (M1...M3) is driven by two outputs, one opening and one
+    closing it. The controller pulses them for about a second at a time, so
+    with the default 30 s polling the sensor mostly reads ``stop``; it shows
+    what the valve is doing at the moment of the poll, not its position.
+    """
 
     _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.ENUM

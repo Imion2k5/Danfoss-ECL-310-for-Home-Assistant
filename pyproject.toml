@@ -1,0 +1,29 @@
+# Tooling only: the integration itself is installed by copying
+# custom_components/danfoss_ecl310 (HACS or manually), not as a package.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+target-version = "py313"
+src = ["custom_components", "tests"]
+
+[tool.ruff.lint]
+# Errors and likely bugs only; the register tables in const.py and
+# applications.py are deliberately one entry per line, so no line length rule.
+select = ["E4", "E7", "E9", "F", "B", "I", "UP", "ASYNC"]
+
+[tool.ruff.lint.isort]
+# Home Assistant's import layout: Home Assistant as its own block between the
+# third-party packages and this integration.
+force-sort-within-sections = true
+combine-as-imports = true
+known-first-party = ["homeassistant"]
+known-local-folder = ["danfoss_ecl310", "ha_stub", "conftest"]
+
+[tool.ruff.lint.per-file-ignores]
+# The stand-in mirrors Home Assistant's own Generic-based signatures.
+"tests/ha_stub.py" = ["UP046", "UP047"]

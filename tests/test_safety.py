@@ -1,29 +1,19 @@
-"""Tests for the write safety checks.
+"""Tests for the write safety checks in ``safety.py``.
 
-``safety.py`` imports nothing from Home Assistant, so it is loaded straight
-from its file instead of through the package, whose ``__init__`` needs Home
-Assistant.
+Every setpoint write is validated here before it reaches the controller: the
+value must lie in the declared range, on the declared step and fit a signed
+16-bit register, and the controller must report the application the entry was
+set up for. When in doubt - a register that does not answer - nothing is
+written.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import math
-from pathlib import Path
-import sys
 
 import pytest
 
-_PATH = (
-    Path(__file__).resolve().parents[1]
-    / "custom_components"
-    / "danfoss_ecl310"
-    / "safety.py"
-)
-_SPEC = importlib.util.spec_from_file_location("danfoss_ecl310_safety", _PATH)
-safety = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = safety
-_SPEC.loader.exec_module(safety)
+from danfoss_ecl310 import safety
 
 COMFORT = {"min": 10, "max": 30, "step": 0.5, "scale": 0.1}
 SLOPE = {"min": 0.1, "max": 2.5, "step": 0.1, "scale": 0.1}

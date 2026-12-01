@@ -429,7 +429,7 @@ The language is automatically selected based on your Home Assistant user profile
 | `sensor.py` / `number.py` | The entities. |
 | `safety.py` | The checks every write passes: value validation and the application check. No Home Assistant imports. |
 | `config_flow.py` | Setup, reconfigure and options (write switch) flows. |
-| `tests/` | Unit tests for `safety.py` (`python -m pytest tests`). |
+| `tests/` | Unit tests against a simulated controller; see [`tests/README.md`](tests/README.md). They run on every pull request (`.github/workflows/ci.yml`). |
 | `brand/` | The integration's own icon and logo. Home Assistant reads these directly, so no entry in the brands repository is needed. |
 | `info.md` | The short summary HACS can show instead of this README. |
 
