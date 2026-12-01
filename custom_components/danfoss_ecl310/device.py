@@ -12,6 +12,7 @@ Assistant and no hardware in the loop.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 import logging
@@ -19,7 +20,8 @@ from typing import TYPE_CHECKING, Any
 
 from modbus_connection import ModbusError
 
-from .const import MAX_BLOCK_LENGTH
+from .const import APP_KEY_REGISTER, APP_SUBTYPE_REGISTER, MAX_BLOCK_LENGTH
+from .safety import ApplicationIdentity
 
 if TYPE_CHECKING:
     from modbus_connection import ModbusUnit
@@ -128,6 +130,9 @@ class DanfossEcl310:
     def __init__(self, unit: ModbusUnit) -> None:
         """Bind the device to a Modbus unit."""
         self._unit = unit
+        #: Serializes the check-write-verify sequence of :meth:`async_write_verified`
+        #: so two writes cannot interleave between the check and the read-back.
+        self.write_lock = asyncio.Lock()
 
     async def async_read_group(
         self, refs: Sequence[RegisterRef]
@@ -190,7 +195,45 @@ class DanfossEcl310:
 
     async def async_write_value(self, address: int, value: int) -> None:
         """Write a single holding register."""
+        if not -0x8000 <= value <= 0x7FFF:
+            raise ValueError(f"{value} does not fit a signed 16-bit register")
         await self._unit.write_register(address, encode_signed(int(value)))
+
+    async def async_read_application(self) -> ApplicationIdentity:
+        """Read the application key and subtype straight from the controller.
+
+        Both registers are neighbours and read as one block. Raises
+        :class:`~modbus_connection.ModbusError` when the controller does not
+        answer; a short answer leaves the values at ``None``.
+        """
+        values = await self.async_read_group(
+            (
+                RegisterRef(key="app_key", address=APP_KEY_REGISTER, space=HOLDING),
+                RegisterRef(
+                    key="app_subtype", address=APP_SUBTYPE_REGISTER, space=HOLDING
+                ),
+            )
+        )
+        return ApplicationIdentity(
+            app_key=values.get("app_key"), subtype=values.get("app_subtype")
+        )
+
+    async def async_read_signed(self, address: int) -> int:
+        """Read one holding register as a signed value."""
+        words = await self._unit.read_holding_registers(address, 1)
+        if len(words) != 1:
+            raise ModbusError(f"Register {address} returned {len(words)} words")
+        return decode_signed(words[0])
+
+    async def async_write_verified(self, address: int, value: int) -> int:
+        """Write a holding register and return what the controller holds after.
+
+        The caller compares the returned value with what it wrote: the
+        controller may clamp a value or ignore the write without raising a
+        Modbus exception.
+        """
+        await self.async_write_value(address, value)
+        return await self.async_read_signed(address)
 
     async def _async_read(self, space: str, address: int, count: int) -> list[int]:
         """Read ``count`` registers from one space."""

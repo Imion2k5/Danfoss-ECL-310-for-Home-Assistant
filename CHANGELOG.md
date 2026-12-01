@@ -6,6 +6,40 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
+### Security
+
+- **Writing is opt-in.** New option *Allow writing to the controller* in the setup form and in the
+  entry's options (**Configure**). It defaults to off, and entries created before 1.3.0 have no value
+  and are therefore **read-only** after the update. A refused write raises an error; nothing is sent.
+- **Critical setpoints are disabled by default.** Frost protection, the heat curve slope and the heat
+  curve points carry `risk: critical` and are registered disabled and as configuration entities (new
+  entities only).
+- **Every write is validated, checked and verified** (new `safety.py`): range, step and int16 range of
+  the value; application key and subtype read from the controller right before the write (a mismatch
+  or an unanswered register blocks it); read-back of the register after the write, reported as an error
+  if the controller holds a different value. Writes to one controller are serialized.
+- **Writes are logged** at `info` level with register, old and new value, user and context.
+
+### Changed
+
+- A247.1 ranges: comfort / setback **10...30 °C** (was 10...90 °C; registers 11179 / 11180 are the room
+  setpoints), pump frost protection and circulation pump frost protection **2...10 °C** (was
+  -10...30 °C), pump start temperature **5...40 °C** (was -10...60 °C), heat curve points **10...90 °C**
+  (was 0...90 °C).
+- A247.1 now declares application key 247 and subtype 1, so the setup refuses a controller that reports
+  another application.
+- The slider only shows a value the controller confirmed; the optimistic update after a write is gone.
+
+- Config entries without an `application` value are treated as A247.1, so existing installs need no
+  migration and keep their entity ids.
+- Reconfigure keeps the entry's application and refuses a controller that runs a different one.
+
+### Fixed
+
+- Writable setpoints were read back unsigned, so a negative value would have shown as e.g. `65531`.
+
 ### Added
 
 - **Selectable application.** The setup form has a new **Application** field. The register map is
@@ -28,12 +62,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   the application version and subtype, and the serial number is the 32-bit value in registers 35 and
   36 (323790 on the test controller). Register addresses follow the Danfoss P330 parameter table
   (ID - 1) and Danfoss's communication description, and were read back from a P330.7 controller.
-
-### Changed
-
-- Config entries without an `application` value are treated as A247.1, so existing installs need no
-  migration and keep their entity ids.
-- Reconfigure keeps the entry's application and refuses a controller that runs a different one.
 
 ## [1.2.4] - 2026-11-07
 

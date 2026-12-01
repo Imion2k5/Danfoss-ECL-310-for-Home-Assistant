@@ -32,6 +32,7 @@ from homeassistant.const import (
 from .const import (
     APPLICATION_A247_1,
     APPLICATION_P330_7,
+    RISK_NORMAL,
     DEFAULT_INTERVAL_SETTINGS,
     DEFAULT_INTERVAL_STATUS,
     DEFAULT_INTERVAL_TEMPERATURE,
@@ -69,8 +70,9 @@ class Application:
     numbers: list[dict[str, Any]]
     movement_sensors: tuple[tuple[str, str, str, str], ...] = MOVEMENT_SENSORS
     #: Value of register 2060 / 2061 the controller reports for this
-    #: application. ``None`` means "do not check", which keeps the behaviour of
-    #: the original A247.1 setup untouched.
+    #: application. The setup refuses a controller reporting something else, and
+    #: every write is refused unless the controller reports exactly these values.
+    #: ``None`` means "do not check".
     expected_app_key: int | None = None
     expected_subtype: int | None = None
 
@@ -85,7 +87,12 @@ class Application:
 
 
 # --- A247.1 ---------------------------------------------------------------------
-# The original register map, unchanged. It lives in ``const.py``.
+# The original register map. It lives in ``const.py``.
+#
+# The expected key and subtype follow the scheme the P330.7 controller confirmed
+# (330 / 7). Writes are refused unless the controller reports 247 / 1, so a
+# wrong value here blocks writing rather than letting it reach the wrong
+# register; the setup only refuses a value that was reported and differs.
 APPLICATION_A247_1_PROFILE: Final = Application(
     key=APPLICATION_A247_1,
     name="A247.1",
@@ -93,6 +100,8 @@ APPLICATION_A247_1_PROFILE: Final = Application(
     sensors_temperature=SENSORS_TEMPERATURE,
     sensors_settings=SENSORS_SETTINGS,
     numbers=NUMBER_ENTITIES,
+    expected_app_key=247,
+    expected_subtype=1,
 )
 
 
@@ -485,7 +494,7 @@ _P330_7_SETTINGS: Final[list[dict[str, Any]]] = [
 #: the comfort (parameters 11180 / 12180) and the setback setpoint (11181 /
 #: 12181).
 _P330_7_NUMBERS: Final[list[dict[str, Any]]] = [
-    {"name": f"Set: {label}", "key": f"conf_c{circuit}_{kind}", "address": address, "min": 5, "max": 40, "step": 0.5, "icon": icon, "scale": 0.1, "unit": _CELSIUS, "device_group": group}
+    {"name": f"Set: {label}", "key": f"conf_c{circuit}_{kind}", "address": address, "min": 5, "max": 40, "step": 0.5, "icon": icon, "scale": 0.1, "unit": _CELSIUS, "device_group": group, "risk": RISK_NORMAL}
     for circuit, base, group in ((1, 11000, GROUP_CIRCUIT_1), (2, 12000, GROUP_CIRCUIT_2))
     for kind, label, offset, icon in (
         ("comfort", "Comfort", 179, "mdi:thermometer-check"),

@@ -16,7 +16,11 @@
           "host": "IP address",
           "port": "Port",
           "application": "Application",
-          "name": "Name (e.g. ECL 1)"
+          "name": "Name (e.g. ECL 1)",
+          "allow_write": "Allow writing to the controller"
+        },
+        "data_description": {
+          "allow_write": "Off: Home Assistant only reads. On: setpoints can be changed from Home Assistant. Critical settings (frost protection, heat curve) additionally have to be enabled per entity."
         }
       },
       "reconfigure": {
@@ -35,6 +39,35 @@
     },
     "write_failed": {
       "message": "Could not write {name} to the controller"
+    },
+    "write_disabled": {
+      "message": "Writing to the controller is switched off. {name} was not changed. Enable \"Allow writing to the controller\" in the integration's options."
+    },
+    "invalid_value": {
+      "message": "{value} is not a valid value for {name}: allowed are {min} to {max} in steps of {step}. Nothing was written."
+    },
+    "application_check_failed": {
+      "message": "{name} was not written: the controller's application could not be verified."
+    },
+    "application_mismatch_write": {
+      "message": "{name} was not written: the controller runs application {actual}, the entry was set up for {expected}."
+    },
+    "write_not_accepted": {
+      "message": "The controller did not accept {name}: {expected} was written, it holds {actual}."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Danfoss ECL 310 options",
+        "description": "Writing changes how your heating system behaves. Leave it off unless you want to change setpoints from Home Assistant.",
+        "data": {
+          "allow_write": "Allow writing to the controller"
+        },
+        "data_description": {
+          "allow_write": "Off: Home Assistant only reads. On: setpoints can be changed from Home Assistant. Critical settings (frost protection, heat curve) additionally have to be enabled per entity."
+        }
+      }
     }
   },
   "entity": {
