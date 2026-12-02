@@ -16,7 +16,11 @@
           "host": "Adresse IP",
           "port": "Port",
           "application": "Application",
-          "name": "Nom (ex. ECL 1)"
+          "name": "Nom (ex. ECL 1)",
+          "allow_write": "Autoriser l'écriture vers le régulateur"
+        },
+        "data_description": {
+          "allow_write": "Désactivé : Home Assistant ne fait que lire. Activé : les consignes peuvent être modifiées depuis Home Assistant. Les réglages critiques (protection antigel, courbe de chauffe) doivent en plus être activés entité par entité."
         }
       },
       "reconfigure": {
@@ -35,6 +39,35 @@
     },
     "write_failed": {
       "message": "Impossible d'écrire {name} dans le régulateur"
+    },
+    "write_disabled": {
+      "message": "L'écriture vers le régulateur est désactivée. {name} n'a pas été modifié. Activez « Autoriser l'écriture vers le régulateur » dans les options de l'intégration."
+    },
+    "invalid_value": {
+      "message": "{value} n'est pas une valeur valide pour {name} : de {min} à {max} par pas de {step}. Rien n'a été écrit."
+    },
+    "application_check_failed": {
+      "message": "{name} n'a pas été écrit : l'application du régulateur n'a pas pu être vérifiée."
+    },
+    "application_mismatch_write": {
+      "message": "{name} n'a pas été écrit : le régulateur exécute l'application {actual}, l'entrée a été configurée pour {expected}."
+    },
+    "write_not_accepted": {
+      "message": "Le régulateur n'a pas accepté {name} : {expected} a été écrit, il contient {actual}."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options Danfoss ECL 310",
+        "description": "L'écriture modifie le comportement de votre installation de chauffage. Laissez-la désactivée si vous ne souhaitez pas modifier de consignes depuis Home Assistant.",
+        "data": {
+          "allow_write": "Autoriser l'écriture vers le régulateur"
+        },
+        "data_description": {
+          "allow_write": "Désactivé : Home Assistant ne fait que lire. Activé : les consignes peuvent être modifiées depuis Home Assistant. Les réglages critiques (protection antigel, courbe de chauffe) doivent en plus être activés entité par entité."
+        }
+      }
     }
   },
   "entity": {

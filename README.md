@@ -1,15 +1,19 @@
 # Danfoss ECL310 for Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![Maintainer](https://img.shields.io/badge/maintainer-acdcnow-blue)](https://github.com/acdcnow)
-[![Version](https://img.shields.io/badge/version-1.2.4-green)]()
+[![Maintainer](https://img.shields.io/badge/maintainer-Imion2k5-blue)](https://github.com/Imion2k5)
+[![Version](https://img.shields.io/badge/version-1.3.0-green)]()
 
 ![Danfoss ECL 310](custom_components/danfoss_ecl310/brand/logo.png)
 
 This is a custom integration for **Home Assistant** to monitor and control **Danfoss ECL310** district heating controllers via **Modbus TCP**.
 Supported applications: **A247.1 (V01)** and **P330.7** (selected during setup, see [Applications](#-applications)).
 
-It supports reading temperatures, pump/valve statuses, and operating modes, as well as writing target temperatures and the heat curve back to the controller.
+> This is a fork of [acdcnow/Danfoss-ECL-310-for-Home-Assistant](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant) by acdcnow, maintained
+> separately. The integration keeps the domain `danfoss_ecl310`, so switching an existing install
+> between the original and this fork keeps the config entry and all entities.
+
+It supports reading temperatures, pump/valve statuses, and operating modes, as well as writing target temperatures and the heat curve back to the controller. **Writing is off by default** and has to be switched on deliberately, see [Write safety](#%EF%B8%8F-write-safety).
 
 ## ⚠️ Requirements
 
@@ -27,7 +31,7 @@ The ECL 310 runs one *application key* at a time, and which registers exist depe
 | **A247.1** | One heating circuit and one DHW circuit | Unchanged. This is the default, so existing installs keep working without any action. |
 | **P330.7** | A master circuit plus two heating circuits as sub-circuits, no DHW | Sensors S1, S3, S4, S5, S9 (S6/S7 optional and off by default), modes and pumps/valves, the limits and read-backs of both heating circuits and the master circuit, the heat curves and slopes, the M-Bus energy meters 1 and 2, and writable room setpoints (comfort and setback) for both heating circuits. |
 
-During setup the controller's application key (register 2060) and subtype (register 2061) are read. If they contradict a P330.7 selection, setup is refused with *The controller runs a different application than the one selected*. The application cannot be changed on an existing entry: entities are tied to the register map they were created with, so add a new entry instead.
+During setup the controller's application key (register 2060) and subtype (register 2061) are read. If they contradict the selected application (A247.1: 247 / 1, P330.7: 330 / 7), setup is refused with *The controller runs a different application than the one selected*. The application cannot be changed on an existing entry: entities are tied to the register map they were created with, so add a new entry instead.
 
 **P330.7 notes**
 
@@ -43,6 +47,65 @@ During setup the controller's application key (register 2060) and subtype (regis
 * Only the room setpoints (comfort and setback, 5...40 °C as in the controller's own interface) are writable. Everything else on P330.7 is read-only until writing it has been verified.
 * The heat curve registers (11399-11404) hold the raw curve points. The controller's interface draws them clipped to the maximum flow temperature, so `-30°C` reads 90 while the interface shows 70. The heat curve slope (register 11174 / 12174, in tenths) is read as well; both match the interface (1.1 and 1.2). Circuit 2's curve starts at register 12399; its six points (85, 67, 55, 49, 43, 31) match the interface (parameters 12400-12405).
 * Other P330 subtypes are not covered. Adding one means adding a profile in `applications.py`.
+
+## 🛡️ Write safety
+
+A write changes how a real heating system behaves. Since 1.3.0 every write passes these gates:
+
+1. **Writing is off by default.** The option **Allow writing to the controller** is offered during setup
+   and can be changed at any time under **Settings → Devices & Services → Danfoss ECL310 → Configure**.
+   While it is off, the setpoint sliders still show the controller's values, but changing one (from the
+   UI, a script or an automation) is refused with an error and nothing is sent. **Entries created
+   before 1.3.0 are read-only after the update** until the option is switched on.
+2. **Critical settings have to be enabled per entity.** Frost protection, the heat curve slope and the
+   heat curve points can damage the installation when set wrong. They are registered **disabled** and as
+   **configuration** entities. Home Assistant applies this to newly created entities only: on an existing
+   install, disable them by hand (entity settings → *Enabled*) unless you really want to change them
+   from Home Assistant. The heat curve chart of the included dashboard needs the curve entities enabled.
+3. **The value is validated** against the range and step of the entity, and against the 16-bit register
+   range, independently of Home Assistant's own check.
+4. **The application is checked before every write.** The controller's application key and subtype
+   (registers 2060 / 2061) are read right before writing. If they do not match the entry's application,
+   or do not answer, nothing is written (*… was not written: the controller runs application …*).
+5. **The write is verified.** The register is read back after writing; a value the controller did not
+   take over is reported as an error, and the slider only shows values the controller confirmed.
+6. **Every write is logged** at `info` level with the register, the old and new value and the user or
+   automation that triggered it (logger `custom_components.danfoss_ecl310.number`).
+
+**Writable registers and ranges**
+
+| Application | Entity | Register | Range | Risk |
+| --- | --- | --- | --- | --- |
+| A247.1 | Set: Target Comfort / Set: Target Setback (room temperature) | 11179 / 11180 | 10…30 °C, step 0.5 | normal |
+| A247.1 | Curve: Slope | 11174 | 0.1…2.5 | critical |
+| A247.1 | Curve: -30 … +15 °C | 11399…11404 | 10…90 °C | critical |
+| A247.1 | Set: Pump Frost Protection / Circ Pump Frost Protection | 11076 / 12075 | 2…10 °C | critical |
+| A247.1 | Set: Pump Start Temperature | 11077 | 5…40 °C | critical |
+| P330.7 | Set: Comfort / Set: Setback (circuit 1 and 2) | 11179, 11180, 12179, 12180 | 5…40 °C, step 0.5 | normal |
+
+Nothing else is ever written: setup, reconfigure and polling only read. The frost protection floor of
+2 °C is deliberate: the controller accepts lower values (down to OFF), which effectively disables frost
+protection; that can only be done on the controller itself.
+
+Modbus TCP has no authentication of its own: anything that reaches port 502 of the controller can write
+to it, independently of this integration. Keep the controller in a separate network segment or restrict
+port 502 to Home Assistant.
+
+## 🚀 Version 1.3.0
+
+1.3.0 makes writing to the controller opt-in and checks every write; see
+[Write safety](#%EF%B8%8F-write-safety) and [CHANGELOG.md](CHANGELOG.md).
+
+**Worth knowing when upgrading**
+
+* Existing entries are **read-only** after the update. Switch on *Allow writing to the controller* under
+  **Configure** if you change setpoints from Home Assistant.
+* A247.1 comfort / setback now accept **10…30 °C** instead of 10…90 °C, the frost protection
+  **2…10 °C** instead of -10…30 °C, the pump start temperature **5…40 °C** and the heat curve points
+  **10…90 °C**.
+* Writes on A247.1 are refused unless the controller reports application **247 / 1** (check the
+  `System: Application Key` sensor). If your A247.1 controller reports something else, please open an
+  issue with the value.
 
 ## 🚀 Version 1.2.4
 
@@ -79,7 +142,7 @@ During setup the controller's application key (register 2060) and subtype (regis
 ## 🚀 Version 1.2.2
 
 1.2.2 corrects two register addresses and adds the remaining application 247.1 values. The full list
-is in [CHANGELOG.md](CHANGELOG.md) and in the [release notes](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases/tag/v1.2.2).
+is in [CHANGELOG.md](CHANGELOG.md) and in the [upstream release notes](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases/tag/v1.2.2).
 
 **Fixed**
 
@@ -118,7 +181,7 @@ so they use `scale: 0.01` and are shown with two decimals.
 1.2.0 replaces the integration's own Modbus socket with Home Assistant's built-in **Modbus**
 integration. That is what makes it work on 2026.9+, lets other Modbus clients share the
 controller, and removes the pymodbus version juggling of 1.1.x. The full list is in
-[CHANGELOG.md](CHANGELOG.md) and in the [release notes](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases/tag/v1.2.0).
+[CHANGELOG.md](CHANGELOG.md) and in the [upstream release notes](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases/tag/v1.2.0).
 
 > **⚠️ Home Assistant 2026.9 or newer is required.** On an older Home Assistant the integration will not load at all.
 
@@ -148,13 +211,13 @@ folder back) and restart Home Assistant.
 * If you run another Modbus integration against the same controller, both should keep working — they now share a single connection instead of competing for it.
 * **Reconfigure** on the integration's ⋮ menu lets you change the controller's IP without deleting and re-adding the entry.
 
-Please report anything that looks wrong on the [issue tracker](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/issues), with debug logging enabled (see [Troubleshooting](#-troubleshooting)).
+Please report anything that looks wrong on the [issue tracker](https://github.com/Imion2k5/Danfoss-ECL-310-for-Home-Assistant/issues), with debug logging enabled (see [Troubleshooting](#-troubleshooting)).
 
 ## ✨ Features
 
 * **Shared Modbus connection:** The integration asks Home Assistant's Modbus integration for a unit on your controller instead of opening its own socket, so it never competes with other Modbus integrations for the device.
 * **Multi-Device Support:** Add multiple ECL310 controllers by IP address; they will appear as separate devices in Home Assistant.
-* **Setpoint Control:** Adjust "Comfort" and "Setback" target temperatures and the heating curve directly from the Lovelace UI. Changes are written back to the controller, and the controller's own response is reported if a write fails.
+* **Setpoint Control:** Adjust "Comfort" and "Setback" target temperatures and the heating curve directly from the Lovelace UI. Writing is opt-in, checked against the controller's application and verified by reading the register back (see [Write safety](#%EF%B8%8F-write-safety)).
 * **Localized:** Fully translated into **English, German, French, Italian, and Spanish**.
 * **Robust Connection:** Dropped links are re-established automatically, and a controller that stops answering marks its entities unavailable instead of silently reporting no value.
 * **Grouped Entities:** Sensors are logically named and grouped (e.g., "Mode: Pump P1", "Temp: Outdoor (S1)") for easy sorting.
@@ -198,9 +261,11 @@ The grouping itself lives in `const.py`: `device_group_for_sensor()` decides bet
 
 1. Open HACS in Home Assistant.
 2. Go to "Integrations" > Top right menu > "Custom repositories".
-3. Enter the URL of this GitHub repository.
+3. Enter `https://github.com/Imion2k5/Danfoss-ECL-310-for-Home-Assistant`.
 4. Category: **Integration**.
-5. Click **Add** and then install "Danfoss ECL310".
+5. Click **Add** and then install "Danfoss ECL 310".
+   If the original repository is installed in HACS as well, remove it there first; both install the
+   same `danfoss_ecl310` folder, and the config entry and entities are kept.
 6. Restart Home Assistant.
 
 ### Option 2: Manual Installation
@@ -220,7 +285,8 @@ The grouping itself lives in `const.py`: `device_group_for_sensor()` decides bet
 4. Enter the **IP Address** of your controller.
 5. Enter the **Port** (Default is `502`).
 6. Select the **Application** that is loaded on your controller (default `A247.1`).
-7. Click Submit.
+7. Leave **Allow writing to the controller** off unless you want to change setpoints from Home Assistant (see [Write safety](#%EF%B8%8F-write-safety)). It can be changed later under **Configure**.
+8. Click Submit.
 
 The connection is verified before the entry is created, so a wrong IP is reported as *Failed to connect* rather than creating a broken device.
 
@@ -367,7 +433,9 @@ The language is automatically selected based on your Home Assistant user profile
 | `const.py` | The declarative A247.1 register and entity map, including which device each entity belongs on. |
 | `applications.py` | The application profiles (A247.1, P330.7): which entities each application exposes. |
 | `sensor.py` / `number.py` | The entities. |
-| `config_flow.py` | Setup and reconfigure flows. |
+| `safety.py` | The checks every write passes: value validation and the application check. No Home Assistant imports. |
+| `config_flow.py` | Setup, reconfigure and options (write switch) flows. |
+| `tests/` | Tests against a real Home Assistant 2026.11 and a simulated controller; see [`tests/README.md`](tests/README.md). They run on every pull request (`.github/workflows/ci.yml`). |
 | `brand/` | The integration's own icon and logo. Home Assistant reads these directly, so no entry in the brands repository is needed. |
 | `info.md` | The short summary HACS can show instead of this README. |
 

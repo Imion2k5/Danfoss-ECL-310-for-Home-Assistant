@@ -16,7 +16,11 @@
           "host": "Dirección IP",
           "port": "Puerto",
           "application": "Aplicación",
-          "name": "Nombre (ej. ECL 1)"
+          "name": "Nombre (ej. ECL 1)",
+          "allow_write": "Permitir escribir en el controlador"
+        },
+        "data_description": {
+          "allow_write": "Desactivado: Home Assistant solo lee. Activado: las consignas se pueden cambiar desde Home Assistant. Los ajustes críticos (protección antihielo, curva de calefacción) deben habilitarse además por entidad."
         }
       },
       "reconfigure": {
@@ -35,6 +39,35 @@
     },
     "write_failed": {
       "message": "No se pudo escribir {name} en el controlador"
+    },
+    "write_disabled": {
+      "message": "La escritura en el controlador está desactivada. {name} no se ha cambiado. Activa \"Permitir escribir en el controlador\" en las opciones de la integración."
+    },
+    "invalid_value": {
+      "message": "{value} no es un valor válido para {name}: se permite de {min} a {max} en pasos de {step}. No se ha escrito nada."
+    },
+    "application_check_failed": {
+      "message": "{name} no se ha escrito: no se pudo verificar la aplicación del controlador."
+    },
+    "application_mismatch_write": {
+      "message": "{name} no se ha escrito: el controlador ejecuta la aplicación {actual}, la entrada se configuró para {expected}."
+    },
+    "write_not_accepted": {
+      "message": "El controlador no aceptó {name}: se escribió {expected}, contiene {actual}."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de Danfoss ECL 310",
+        "description": "Escribir cambia el comportamiento de tu instalación de calefacción. Déjalo desactivado si no quieres cambiar consignas desde Home Assistant.",
+        "data": {
+          "allow_write": "Permitir escribir en el controlador"
+        },
+        "data_description": {
+          "allow_write": "Desactivado: Home Assistant solo lee. Activado: las consignas se pueden cambiar desde Home Assistant. Los ajustes críticos (protección antihielo, curva de calefacción) deben habilitarse además por entidad."
+        }
+      }
     }
   },
   "entity": {

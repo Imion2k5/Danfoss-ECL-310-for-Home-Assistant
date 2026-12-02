@@ -76,6 +76,19 @@ APPLICATION_A247_1: Final = "a247_1"
 APPLICATION_P330_7: Final = "p330_7"
 DEFAULT_APPLICATION: Final = APPLICATION_A247_1
 
+#: Option that allows the number entities to write to the controller. An entry
+#: without it is read-only, which includes every entry created before the option
+#: existed: writing has to be switched on deliberately.
+CONF_ALLOW_WRITE: Final = "allow_write"
+DEFAULT_ALLOW_WRITE: Final = False
+
+#: Risk level of a writable setpoint (``risk`` in a number config). A
+#: ``critical`` setpoint can damage the installation when set wrong - frost
+#: protection, the heat curve - and is registered disabled and as a
+#: configuration entity, so it has to be enabled on purpose.
+RISK_NORMAL: Final = "normal"
+RISK_CRITICAL: Final = "critical"
+
 #: Holding registers that identify the application key loaded on the controller
 #: (``330`` for P330) and its subtype (``7`` for P330.7).
 APP_KEY_REGISTER: Final = 2060
@@ -242,30 +255,36 @@ SENSORS_SETTINGS: Final[list[dict[str, Any]]] = [
 
 # --- Writable setpoints and heat curve (number entities) ------------------------
 # ``scale`` converts between the value shown in Home Assistant and the raw
-# register value. ``min``/``max`` are in Home Assistant units.
+# register value. ``min``/``max``/``step`` are in Home Assistant units and are
+# enforced again before every write (see ``safety.py``). ``risk`` is
+# ``RISK_NORMAL`` or ``RISK_CRITICAL``; a critical setpoint is registered
+# disabled and as a configuration entity.
 NUMBER_ENTITIES: Final[list[dict[str, Any]]] = [
-    # Registers 11179/11180 hold the *flow* temperature setpoints when
-    # application 247.1 is loaded, which is why the range goes up to 90 °C.
-    # Verify against your controller before relying on the extremes.
-    {"name": "Set: Target Comfort", "key": "conf_target_comfort", "address": 11179, "min": 10, "max": 90, "step": 0.5, "icon": "mdi:thermometer-check", "scale": 0.1, "unit": UnitOfTemperature.CELSIUS},
-    {"name": "Set: Target Setback", "key": "conf_target_setback", "address": 11180, "min": 10, "max": 90, "step": 0.5, "icon": "mdi:thermometer-low", "scale": 0.1, "unit": UnitOfTemperature.CELSIUS},
+    # Registers 11179/11180 are Danfoss parameters 11180/11181, the comfort and
+    # setback *room* temperatures (a 19.0 °C setback reads 190, see 1.2.4 in
+    # the changelog). The controller's own range for a room setpoint is
+    # 10...30 °C; 1.2.x allowed up to 90 °C here.
+    {"name": "Set: Target Comfort", "key": "conf_target_comfort", "address": 11179, "min": 10, "max": 30, "step": 0.5, "icon": "mdi:thermometer-check", "scale": 0.1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_NORMAL},
+    {"name": "Set: Target Setback", "key": "conf_target_setback", "address": 11180, "min": 10, "max": 30, "step": 0.5, "icon": "mdi:thermometer-low", "scale": 0.1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_NORMAL},
     # The slope is dimensionless: it must not be labelled with a unit.
-    {"name": "Curve: Slope", "key": "heat_curve_slope", "address": 11174, "min": 0.1, "max": 2.5, "step": 0.1, "icon": "mdi:chart-line", "scale": 0.1, "unit": None},
+    {"name": "Curve: Slope", "key": "heat_curve_slope", "address": 11174, "min": 0.1, "max": 2.5, "step": 0.1, "icon": "mdi:chart-line", "scale": 0.1, "unit": None, "risk": RISK_CRITICAL},
 
-    # Heat curve coordinates. Scale 1 because these are whole degrees.
-    {"name": "Curve: -30°C", "key": "heat_curve_m30", "address": 11399, "min": 0, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
-    {"name": "Curve: -15°C", "key": "heat_curve_m15", "address": 11400, "min": 0, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
-    {"name": "Curve: -5°C", "key": "heat_curve_m05", "address": 11401, "min": 0, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
-    {"name": "Curve: 0°C", "key": "heat_curve_00", "address": 11402, "min": 0, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
-    {"name": "Curve: +5°C", "key": "heat_curve_p05", "address": 11403, "min": 0, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
-    {"name": "Curve: +15°C", "key": "heat_curve_p15", "address": 11404, "min": 0, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
+    # Heat curve coordinates. Scale 1 because these are whole degrees. The
+    # controller's flow limits still apply on top of the curve.
+    {"name": "Curve: -30°C", "key": "heat_curve_m30", "address": 11399, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
+    {"name": "Curve: -15°C", "key": "heat_curve_m15", "address": 11400, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
+    {"name": "Curve: -5°C", "key": "heat_curve_m05", "address": 11401, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
+    {"name": "Curve: 0°C", "key": "heat_curve_00", "address": 11402, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
+    {"name": "Curve: +5°C", "key": "heat_curve_p05", "address": 11403, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
+    {"name": "Curve: +15°C", "key": "heat_curve_p15", "address": 11404, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
 
-    # Pump protection and start temperatures. Whole degrees on the controller,
-    # so ``scale`` stays 1. Verify the ranges against your application before
-    # relying on the extremes.
-    {"name": "Set: Pump Frost Protection", "key": "conf_pump_frost", "address": 11076, "min": -10, "max": 30, "step": 1, "icon": "mdi:snowflake", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
-    {"name": "Set: Pump Start Temperature", "key": "conf_pump_start", "address": 11077, "min": -10, "max": 60, "step": 1, "icon": "mdi:pump", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
-    {"name": "Set: Circ Pump Frost Protection", "key": "conf_pump_circ_frost", "address": 12075, "min": -10, "max": 30, "step": 1, "icon": "mdi:snowflake", "scale": 1, "unit": UnitOfTemperature.CELSIUS},
+    # Pump protection and start temperatures, whole degrees. The frost
+    # protection floor is 2 °C: a lower value (the controller accepts down to
+    # -10 °C or OFF) effectively switches frost protection off, which cannot be
+    # done from Home Assistant on purpose.
+    {"name": "Set: Pump Frost Protection", "key": "conf_pump_frost", "address": 11076, "min": 2, "max": 10, "step": 1, "icon": "mdi:snowflake", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
+    {"name": "Set: Pump Start Temperature", "key": "conf_pump_start", "address": 11077, "min": 5, "max": 40, "step": 1, "icon": "mdi:pump", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
+    {"name": "Set: Circ Pump Frost Protection", "key": "conf_pump_circ_frost", "address": 12075, "min": 2, "max": 10, "step": 1, "icon": "mdi:snowflake", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
 ]
 
 

@@ -16,7 +16,11 @@
           "host": "IP Adresse",
           "port": "Port",
           "application": "Applikation",
-          "name": "Name (z.B. ECL 1)"
+          "name": "Name (z.B. ECL 1)",
+          "allow_write": "Schreibzugriff auf den Regler erlauben"
+        },
+        "data_description": {
+          "allow_write": "Aus: Home Assistant liest nur. An: Sollwerte können aus Home Assistant geändert werden. Kritische Einstellungen (Frostschutz, Heizkurve) müssen zusätzlich pro Entität aktiviert werden."
         }
       },
       "reconfigure": {
@@ -35,6 +39,35 @@
     },
     "write_failed": {
       "message": "{name} konnte nicht an den Regler geschrieben werden"
+    },
+    "write_disabled": {
+      "message": "Der Schreibzugriff auf den Regler ist ausgeschaltet. {name} wurde nicht geändert. Aktiviere „Schreibzugriff auf den Regler erlauben“ in den Optionen der Integration."
+    },
+    "invalid_value": {
+      "message": "{value} ist kein gültiger Wert für {name}: erlaubt sind {min} bis {max} in Schritten von {step}. Es wurde nichts geschrieben."
+    },
+    "application_check_failed": {
+      "message": "{name} wurde nicht geschrieben: Die Applikation des Reglers konnte nicht geprüft werden."
+    },
+    "application_mismatch_write": {
+      "message": "{name} wurde nicht geschrieben: Der Regler verwendet Applikation {actual}, eingerichtet wurde {expected}."
+    },
+    "write_not_accepted": {
+      "message": "Der Regler hat {name} nicht übernommen: Geschrieben wurde {expected}, er hält {actual}."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Danfoss ECL 310 Optionen",
+        "description": "Schreibzugriffe verändern das Verhalten deiner Heizungsanlage. Lass die Option aus, wenn du keine Sollwerte aus Home Assistant ändern willst.",
+        "data": {
+          "allow_write": "Schreibzugriff auf den Regler erlauben"
+        },
+        "data_description": {
+          "allow_write": "Aus: Home Assistant liest nur. An: Sollwerte können aus Home Assistant geändert werden. Kritische Einstellungen (Frostschutz, Heizkurve) müssen zusätzlich pro Entität aktiviert werden."
+        }
+      }
     }
   },
   "entity": {
