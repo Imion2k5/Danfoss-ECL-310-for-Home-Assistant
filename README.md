@@ -1,13 +1,17 @@
 # Danfoss ECL310 for Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![Maintainer](https://img.shields.io/badge/maintainer-acdcnow-blue)](https://github.com/acdcnow)
+[![Maintainer](https://img.shields.io/badge/maintainer-Imion2k5-blue)](https://github.com/Imion2k5)
 [![Version](https://img.shields.io/badge/version-1.3.0-green)]()
 
 ![Danfoss ECL 310](custom_components/danfoss_ecl310/brand/logo.png)
 
 This is a custom integration for **Home Assistant** to monitor and control **Danfoss ECL310** district heating controllers via **Modbus TCP**.
 Supported applications: **A247.1 (V01)** and **P330.7** (selected during setup, see [Applications](#-applications)).
+
+> This is a fork of [acdcnow/Danfoss-ECL-310-for-Home-Assistant](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant) by acdcnow, maintained
+> separately. The integration keeps the domain `danfoss_ecl310`, so switching an existing install
+> between the original and this fork keeps the config entry and all entities.
 
 It supports reading temperatures, pump/valve statuses, and operating modes, as well as writing target temperatures and the heat curve back to the controller. **Writing is off by default** and has to be switched on deliberately, see [Write safety](#%EF%B8%8F-write-safety).
 
@@ -138,7 +142,7 @@ port 502 to Home Assistant.
 ## 🚀 Version 1.2.2
 
 1.2.2 corrects two register addresses and adds the remaining application 247.1 values. The full list
-is in [CHANGELOG.md](CHANGELOG.md) and in the [release notes](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases/tag/v1.2.2).
+is in [CHANGELOG.md](CHANGELOG.md) and in the [upstream release notes](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases/tag/v1.2.2).
 
 **Fixed**
 
@@ -177,7 +181,7 @@ so they use `scale: 0.01` and are shown with two decimals.
 1.2.0 replaces the integration's own Modbus socket with Home Assistant's built-in **Modbus**
 integration. That is what makes it work on 2026.9+, lets other Modbus clients share the
 controller, and removes the pymodbus version juggling of 1.1.x. The full list is in
-[CHANGELOG.md](CHANGELOG.md) and in the [release notes](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases/tag/v1.2.0).
+[CHANGELOG.md](CHANGELOG.md) and in the [upstream release notes](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases/tag/v1.2.0).
 
 > **⚠️ Home Assistant 2026.9 or newer is required.** On an older Home Assistant the integration will not load at all.
 
@@ -207,7 +211,7 @@ folder back) and restart Home Assistant.
 * If you run another Modbus integration against the same controller, both should keep working — they now share a single connection instead of competing for it.
 * **Reconfigure** on the integration's ⋮ menu lets you change the controller's IP without deleting and re-adding the entry.
 
-Please report anything that looks wrong on the [issue tracker](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/issues), with debug logging enabled (see [Troubleshooting](#-troubleshooting)).
+Please report anything that looks wrong on the [issue tracker](https://github.com/Imion2k5/Danfoss-ECL-310-for-Home-Assistant/issues), with debug logging enabled (see [Troubleshooting](#-troubleshooting)).
 
 ## ✨ Features
 
@@ -257,9 +261,11 @@ The grouping itself lives in `const.py`: `device_group_for_sensor()` decides bet
 
 1. Open HACS in Home Assistant.
 2. Go to "Integrations" > Top right menu > "Custom repositories".
-3. Enter the URL of this GitHub repository.
+3. Enter `https://github.com/Imion2k5/Danfoss-ECL-310-for-Home-Assistant`.
 4. Category: **Integration**.
-5. Click **Add** and then install "Danfoss ECL310".
+5. Click **Add** and then install "Danfoss ECL 310".
+   If the original repository is installed in HACS as well, remove it there first; both install the
+   same `danfoss_ecl310` folder, and the config entry and entities are kept.
 6. Restart Home Assistant.
 
 ### Option 2: Manual Installation

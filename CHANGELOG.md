@@ -24,6 +24,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- **Maintained as a fork** at [Imion2k5/Danfoss-ECL-310-for-Home-Assistant](https://github.com/Imion2k5/Danfoss-ECL-310-for-Home-Assistant): documentation,
+  issue tracker and code owner in `manifest.json`, the README and `info.md` point there. The domain
+  stays `danfoss_ecl310`, so existing installs keep their config entry and entities.
 - A247.1 ranges: comfort / setback **10...30 °C** (was 10...90 °C; registers 11179 / 11180 are the room
   setpoints), pump frost protection and circulation pump frost protection **2...10 °C** (was
   -10...30 °C), pump start temperature **5...40 °C** (was -10...60 °C), heat curve points **10...90 °C**
