@@ -83,6 +83,30 @@ A write changes how a real heating system behaves. Since 1.3.0 every write passe
 | A247.1 | Set: Pump Start Temperature | 11077 | 5…40 °C | critical |
 | P330.7 | Set: Comfort / Set: Setback (circuit 1 and 2) | 11179, 11180, 12179, 12180 | 5…40 °C, step 0.5 | normal |
 
+**Sources.** The registers and ranges were checked against two Danfoss documents (German editions):
+
+* *ECL Comfort 210/296/310, Kommunikationsbeschreibung* (AQ074886472234de): register = parameter ID − 1
+  (section 7.5), writes only with function code 06, one register at a time (table 7-1), heat curve
+  parameters (table 6-3), application info at parameters 2060-2063 and the parameter list (section 9.5).
+  Unit 254 is the service address and may only be used while a single ECL is connected.
+* *ECL Comfort 210/296/310, Applikation A247/A347, Betriebsanleitung* (AQ192386469094de): setting
+  ranges and factory defaults.
+
+| Register | Danfoss parameter | Danfoss range (default) | Integration range |
+| --- | --- | --- | --- |
+| 11179 / 11180 | 11180 / 11181 room setpoint comfort / saving, scale 10 | no numeric range given | 10…30 °C |
+| 11174 | 11175 heat curve slope, scale 10 | 0.1…4.0 (1.0) | 0.1…2.5 |
+| 11399…11404 | 11400…11405 heat curve points | 10…150 °C (75/60/50/45/40/28) | 10…90 °C |
+| 11076 | 11077 P T-Frost | OFF, −10…20 °C (2) | 2…10 °C |
+| 11077 | 11078 Einschalttemp. P | 5…40 °C (20) | 5…40 °C |
+| 12075 | 12076 P-Zirk. P T-Frost | OFF, −10…20 °C (2) | 2…10 °C |
+| 2060 / 2061 | 2061 / 2062 application type number / sub number | — | read only |
+
+The communication description lists the slope as read-only in general and writable in some applications;
+where the controller accepts it, writing the slope recomputes all six curve points. If it refuses, the
+write is reported as failed and nothing changes. The P330.7 range of 5…40 °C comes from the controller's
+interface, not from a Danfoss document.
+
 Nothing else is ever written: setup, reconfigure and polling only read. The frost protection floor of
 2 °C is deliberate: the controller accepts lower values (down to OFF), which effectively disables frost
 protection; that can only be done on the controller itself.

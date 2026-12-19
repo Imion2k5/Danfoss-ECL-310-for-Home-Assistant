@@ -492,7 +492,9 @@ _P330_7_SETTINGS: Final[list[dict[str, Any]]] = [
 #: Only the room setpoints are writable: they are the ones confirmed to accept
 #: writes on a P330.7. The controller's own interface allows 5...40 °C for both
 #: the comfort (parameters 11180 / 12180) and the setback setpoint (11181 /
-#: 12181).
+#: 12181). The parameter IDs follow Danfoss AQ074886472234de section 9.5
+#: (11180 / 11181 for circuit 1, plus 1000 per circuit); the 5...40 °C range is
+#: taken from the controller, not from a Danfoss document.
 _P330_7_NUMBERS: Final[list[dict[str, Any]]] = [
     {"name": f"Set: {label}", "key": f"conf_c{circuit}_{kind}", "address": address, "min": 5, "max": 40, "step": 0.5, "icon": icon, "scale": 0.1, "unit": _CELSIUS, "device_group": group, "risk": RISK_NORMAL}
     for circuit, base, group in ((1, 11000, GROUP_CIRCUIT_1), (2, 12000, GROUP_CIRCUIT_2))

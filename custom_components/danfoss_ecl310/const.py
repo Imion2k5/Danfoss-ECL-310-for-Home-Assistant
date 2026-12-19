@@ -90,7 +90,10 @@ RISK_NORMAL: Final = "normal"
 RISK_CRITICAL: Final = "critical"
 
 #: Holding registers that identify the application key loaded on the controller
-#: (``330`` for P330) and its subtype (``7`` for P330.7).
+#: (``330`` for P330) and its subtype (``7`` for P330.7). Danfoss documents them
+#: as parameters 2061 "type number" and 2062 "sub number" (2060 is the prefix
+#: letter, 2063 the version); see Danfoss AQ074886472234de, "Applikationsname und
+#: Version" and section 9.5.
 APP_KEY_REGISTER: Final = 2060
 APP_SUBTYPE_REGISTER: Final = 2061
 
@@ -259,18 +262,39 @@ SENSORS_SETTINGS: Final[list[dict[str, Any]]] = [
 # enforced again before every write (see ``safety.py``). ``risk`` is
 # ``RISK_NORMAL`` or ``RISK_CRITICAL``; a critical setpoint is registered
 # disabled and as a configuration entity.
+#
+# Sources (Danfoss documents, German editions):
+# * AQ074886472234de - ECL Comfort 210/296/310, communication description:
+#   register = parameter ID - 1 (section 7.5), writes use function code 06 only
+#   (table 7-1), heat curve parameters (table 6-3), parameter list (section 9.5).
+# * AQ192386469094de - ECL Comfort 210/296/310, application A247/A347, operating
+#   guide: setting ranges and factory defaults (parameter overview at the end,
+#   heat curve on page 67).
+# Every range below lies inside the Danfoss range.
 NUMBER_ENTITIES: Final[list[dict[str, Any]]] = [
     # Registers 11179/11180 are Danfoss parameters 11180/11181, the comfort and
     # setback *room* temperatures (a 19.0 °C setback reads 190, see 1.2.4 in
-    # the changelog). The controller's own range for a room setpoint is
-    # 10...30 °C; 1.2.x allowed up to 90 °C here.
+    # the changelog). AQ074886472234de 9.5: "Komfort-Raumsollwert" 11180 and
+    # "Sparen-Raumsollwert" 11181, scale 10. The A247 guide gives no numeric
+    # range for them (examples 22 / 16 °C); 10...30 °C is a conservative choice
+    # for a room setpoint. 1.2.x allowed up to 90 °C here.
     {"name": "Set: Target Comfort", "key": "conf_target_comfort", "address": 11179, "min": 10, "max": 30, "step": 0.5, "icon": "mdi:thermometer-check", "scale": 0.1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_NORMAL},
     {"name": "Set: Target Setback", "key": "conf_target_setback", "address": 11180, "min": 10, "max": 30, "step": 0.5, "icon": "mdi:thermometer-low", "scale": 0.1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_NORMAL},
     # The slope is dimensionless: it must not be labelled with a unit.
+    # Register 11174 = parameter 11175 "Heizkurve", scale 10. A247 guide p. 67:
+    # 0.1...4.0, default 1.0. AQ074886472234de table 6-3 marks it read-only in
+    # general; where an application accepts the write, the controller recomputes
+    # all six curve points (11400-11405). A refused write is reported as
+    # ``write_failed``.
     {"name": "Curve: Slope", "key": "heat_curve_slope", "address": 11174, "min": 0.1, "max": 2.5, "step": 0.1, "icon": "mdi:chart-line", "scale": 0.1, "unit": None, "risk": RISK_CRITICAL},
 
     # Heat curve coordinates. Scale 1 because these are whole degrees. The
     # controller's flow limits still apply on top of the curve.
+    # Registers 11399-11404 = parameters 11400-11405 (flow temperature at
+    # -30/-15/-5/0/+5/+15 °C outdoor, defaults 75/60/50/45/40/28 °C);
+    # AQ074886472234de table 6-3 allows 10...150 °C. The flow temperature stays
+    # capped by "Max. Temperatur" (parameter 11178, default 90 °C), hence 90 here.
+    # Careful: parameter 11399 just below is "Winter-Filter" on A247.
     {"name": "Curve: -30°C", "key": "heat_curve_m30", "address": 11399, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
     {"name": "Curve: -15°C", "key": "heat_curve_m15", "address": 11400, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
     {"name": "Curve: -5°C", "key": "heat_curve_m05", "address": 11401, "min": 10, "max": 90, "step": 1, "icon": "mdi:chart-bell-curve", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
@@ -282,6 +306,9 @@ NUMBER_ENTITIES: Final[list[dict[str, Any]]] = [
     # protection floor is 2 °C: a lower value (the controller accepts down to
     # -10 °C or OFF) effectively switches frost protection off, which cannot be
     # done from Home Assistant on purpose.
+    # A247 guide, parameter overview: 11077 "P T-Frost" OFF/-10...20 °C (2),
+    # 11078 "Einschalttemp. P" 5...40 °C (20), 12076 "P-Zirk. P T-Frost"
+    # OFF/-10...20 °C (2); registers are these IDs minus 1.
     {"name": "Set: Pump Frost Protection", "key": "conf_pump_frost", "address": 11076, "min": 2, "max": 10, "step": 1, "icon": "mdi:snowflake", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
     {"name": "Set: Pump Start Temperature", "key": "conf_pump_start", "address": 11077, "min": 5, "max": 40, "step": 1, "icon": "mdi:pump", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},
     {"name": "Set: Circ Pump Frost Protection", "key": "conf_pump_circ_frost", "address": 12075, "min": 2, "max": 10, "step": 1, "icon": "mdi:snowflake", "scale": 1, "unit": UnitOfTemperature.CELSIUS, "risk": RISK_CRITICAL},

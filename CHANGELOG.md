@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Documentation
+
+- The writable registers and their ranges were checked against Danfoss's communication description
+  (AQ074886472234de) and the A247/A347 operating guide (AQ192386469094de). All addresses and the
+  application check match; every range lies inside the Danfoss range. The sources are cited in
+  `const.py`, `applications.py` and the README's *Write safety* section.
+
 ## [1.3.0] - 2026-12-01
 
 ### Security
