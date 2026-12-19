@@ -26,7 +26,9 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .applications import APPLICATIONS, Application
 from .const import (
+    CONF_ALLOW_WRITE,
     CONF_APPLICATION,
+    DEFAULT_ALLOW_WRITE,
     DEFAULT_APPLICATION,
     DEFAULT_UNIT_ID,
     DOMAIN,
@@ -46,10 +48,13 @@ def _number_refs(application: Application) -> tuple[RegisterRef, ...]:
     """Register references for the writable setpoints of an application.
 
     The setpoints are polled alongside the status registers so the sliders
-    follow the controller promptly.
+    follow the controller promptly. They are decoded as signed values, the way
+    they are written, so a temperature below zero does not read back as 65535.
     """
     return tuple(
-        RegisterRef(key=config["key"], address=config["address"], space=HOLDING)
+        RegisterRef(
+            key=config["key"], address=config["address"], space=HOLDING, signed=True
+        )
         for config in application.numbers
     )
 
@@ -61,6 +66,15 @@ def get_application(entry: ConfigEntry) -> Application:
     ``application`` value and are, by definition, A247.1.
     """
     return APPLICATIONS[entry.data.get(CONF_APPLICATION, DEFAULT_APPLICATION)]
+
+
+def writes_allowed(entry: ConfigEntry) -> bool:
+    """Return whether the entry may write to the controller.
+
+    Read on every write rather than cached, so switching the option off takes
+    effect at once, without a reload.
+    """
+    return bool(entry.options.get(CONF_ALLOW_WRITE, DEFAULT_ALLOW_WRITE))
 
 
 class DanfossCoordinator(DataUpdateCoordinator[dict[str, int | None]]):

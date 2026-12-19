@@ -9,12 +9,18 @@ from modbus_connection import ModbusError, ModbusTcpParams
 import voluptuous as vol
 
 from homeassistant.components.modbus import async_get_temporary_unit
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -25,7 +31,9 @@ from .applications import APPLICATIONS
 from .const import (
     APP_KEY_REGISTER,
     APP_SUBTYPE_REGISTER,
+    CONF_ALLOW_WRITE,
     CONF_APPLICATION,
+    DEFAULT_ALLOW_WRITE,
     DEFAULT_APPLICATION,
     DEFAULT_PORT,
     DEFAULT_UNIT_ID,
@@ -89,6 +97,12 @@ class DanfossEcl310ConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Return the flow that switches writing on and off."""
+        return DanfossEcl310OptionsFlow()
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -110,9 +124,14 @@ class DanfossEcl310ConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "unknown"
             else:
                 if _application_matches(user_input[CONF_APPLICATION], probed):
+                    # Whether writing is allowed is an option, not connection
+                    # data, so it can be changed later without reconfiguring.
+                    data = dict(user_input)
+                    allow_write = bool(data.pop(CONF_ALLOW_WRITE, DEFAULT_ALLOW_WRITE))
                     return self.async_create_entry(
-                        title=user_input.get(CONF_NAME) or self._default_name(),
-                        data=user_input,
+                        title=data.get(CONF_NAME) or self._default_name(),
+                        data=data,
+                        options={CONF_ALLOW_WRITE: allow_write},
                     )
                 errors[CONF_APPLICATION] = "application_mismatch"
 
@@ -186,5 +205,42 @@ class DanfossEcl310ConfigFlow(ConfigFlow, domain=DOMAIN):
                     )
                 ),
                 vol.Optional(CONF_NAME, default=self._default_name()): str,
+                vol.Required(
+                    CONF_ALLOW_WRITE, default=DEFAULT_ALLOW_WRITE
+                ): BooleanSelector(),
             }
+        )
+
+
+class DanfossEcl310OptionsFlow(OptionsFlow):
+    """Switch writing to the controller on or off.
+
+    The number entities read the option on every write, so the change takes
+    effect immediately and needs no reload.
+    """
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show and store the write option."""
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **self.config_entry.options,
+                    CONF_ALLOW_WRITE: bool(user_input[CONF_ALLOW_WRITE]),
+                }
+            )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_ALLOW_WRITE,
+                        default=self.config_entry.options.get(
+                            CONF_ALLOW_WRITE, DEFAULT_ALLOW_WRITE
+                        ),
+                    ): BooleanSelector(),
+                }
+            ),
         )

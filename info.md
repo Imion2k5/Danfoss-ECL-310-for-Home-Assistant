@@ -51,18 +51,18 @@ re-add it.
 
 The **1.2.x** line moves the integration onto Home Assistant's own Modbus integration and requires
 **Home Assistant 2026.11.0 or newer**. See the
-[releases page](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/releases) for the
+[changelog](https://github.com/Imion2k5/Danfoss-ECL-310-for-Home-Assistant/blob/main/CHANGELOG.md) for the
 changelog and install notes for the beta.
 
 ## Full documentation
 
-The [README](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant#readme) covers the
+The [README](https://github.com/Imion2k5/Danfoss-ECL-310-for-Home-Assistant#readme) covers the
 device layout, how to add registers in `const.py`, and troubleshooting.
 
 ## Issues
 
 Report problems on the
-[issue tracker](https://github.com/acdcnow/Danfoss-ECL-310-for-Home-Assistant/issues) with debug
+[issue tracker](https://github.com/Imion2k5/Danfoss-ECL-310-for-Home-Assistant/issues) with debug
 logging enabled:
 
 ```yaml

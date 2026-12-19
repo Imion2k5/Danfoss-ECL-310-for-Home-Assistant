@@ -16,7 +16,11 @@
           "host": "Indirizzo IP",
           "port": "Porta",
           "application": "Applicazione",
-          "name": "Nome (es. ECL 1)"
+          "name": "Nome (es. ECL 1)",
+          "allow_write": "Consenti la scrittura sul regolatore"
+        },
+        "data_description": {
+          "allow_write": "Disattivato: Home Assistant legge soltanto. Attivato: i setpoint possono essere modificati da Home Assistant. Le impostazioni critiche (protezione antigelo, curva di riscaldamento) vanno inoltre abilitate per singola entità."
         }
       },
       "reconfigure": {
@@ -35,6 +39,35 @@
     },
     "write_failed": {
       "message": "Impossibile scrivere {name} nel regolatore"
+    },
+    "write_disabled": {
+      "message": "La scrittura sul regolatore è disattivata. {name} non è stato modificato. Attiva \"Consenti la scrittura sul regolatore\" nelle opzioni dell'integrazione."
+    },
+    "invalid_value": {
+      "message": "{value} non è un valore valido per {name}: consentito da {min} a {max} a passi di {step}. Non è stato scritto nulla."
+    },
+    "application_check_failed": {
+      "message": "{name} non è stato scritto: non è stato possibile verificare l'applicazione del regolatore."
+    },
+    "application_mismatch_write": {
+      "message": "{name} non è stato scritto: il regolatore esegue l'applicazione {actual}, la voce è stata configurata per {expected}."
+    },
+    "write_not_accepted": {
+      "message": "Il regolatore non ha accettato {name}: è stato scritto {expected}, contiene {actual}."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni Danfoss ECL 310",
+        "description": "La scrittura modifica il comportamento dell'impianto di riscaldamento. Lasciala disattivata se non vuoi modificare i setpoint da Home Assistant.",
+        "data": {
+          "allow_write": "Consenti la scrittura sul regolatore"
+        },
+        "data_description": {
+          "allow_write": "Disattivato: Home Assistant legge soltanto. Attivato: i setpoint possono essere modificati da Home Assistant. Le impostazioni critiche (protezione antigelo, curva di riscaldamento) vanno inoltre abilitate per singola entità."
+        }
+      }
     }
   },
   "entity": {
